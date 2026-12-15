@@ -14,7 +14,7 @@ Cohérence Docker / NetBox (il n'y a pas de transaction entre deux API) :
 import logging
 
 from fastapi import Depends, FastAPI, Request, Response, status
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 
 from . import docker_client, netbox_client
 from .erreurs import Conflit, ErreurAmont, Introuvable
@@ -47,12 +47,27 @@ def _amont(request: Request, erreur: ErreurAmont):
     return JSONResponse(status_code=502, content={"detail": str(erreur)})
 
 
-# ---- lecture (TP3) -----------------------------------------------------------------------
+# ---- supervision -------------------------------------------------------------------------
 
 
 @app.get("/health")
 def sante() -> dict:
     return {"status": "ok"}
+
+
+@app.get("/metrics", response_class=PlainTextResponse)
+def metriques() -> str:
+    comptes = {"running": 0, "exited": 0, **docker_client.compter_par_etat()}
+    lignes = [
+        "# HELP adminapi_containers Nombre de conteneurs gérés, par état.",
+        "# TYPE adminapi_containers gauge",
+    ]
+    for etat in sorted(comptes):
+        lignes.append(f'adminapi_containers{{state="{etat}"}} {comptes[etat]}')
+    return "\n".join(lignes) + "\n"
+
+
+# ---- lecture (TP3) -----------------------------------------------------------------------
 
 
 @app.get("/containers", response_model=list[Conteneur], dependencies=[Depends(exiger_lecteur)])

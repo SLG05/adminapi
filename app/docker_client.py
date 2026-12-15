@@ -138,3 +138,10 @@ def supprimer(identifiant: str) -> None:
         raise Introuvable(identifiant)
     if reponse.status_code != 204:
         raise _inattendu(reponse, "delete")
+
+
+def compter_par_etat() -> dict[str, int]:
+    comptes: dict[str, int] = {}
+    for conteneur in lister():
+        comptes[conteneur["state"]] = comptes.get(conteneur["state"], 0) + 1
+    return comptes
